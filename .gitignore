@@ -60,5 +60,5 @@ target/
 maildir
 
 # Dataset
-/dataset
-*.csv
+/data
+*.tsv
