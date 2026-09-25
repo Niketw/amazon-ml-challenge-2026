@@ -248,6 +248,38 @@ sources, as `SARL`/`SAS`/`SASU`-style names).
 
 ---
 
+## 8. Ground truth (`train_ground_truth.tsv`)
+
+```
+data/processed/train_ground_truth.tsv
+```
+
+A **byte-for-byte identical copy** of the original `data/train/train_ground_truth.tsv`
+— preprocessing never reads, uses, or alters this file (labels must never influence
+normalization/mapping decisions, per the handoff contract). It is copied through
+purely so the training labels sit next to the cleaned sources.
+
+It is a separate 2-column TSV, *not* part of the six source parquet files, and it
+only exists for `train` (there is no ground truth for `test`):
+
+| Column | Meaning |
+|---|---|
+| `source1_entity_id` | An `entity_id` from `train_source1`. One row per Source-1 entity — 2,206,821 rows, matching `train_source1` exactly. |
+| `matched_entity_ids` | Comma-separated list of the `entity_id`s (from `train_source2` and/or `train_source3`) that refer to the same real-world business as that Source-1 entity. Empty for 123,247 rows (that Source-1 entity has no known match in Source-2/3). |
+
+Match-count distribution across the 2,206,821 rows: min 0, 25th pct 2, median 3,
+75th pct 5, max 11, mean ≈3.46 matches per Source-1 entity (counting only the
+non-empty rows' targets).
+
+**Example:**
+```
+source1_entity_id   = "S1-965667"
+matched_entity_ids  = "S2-681193310,S2-743505751,S3-775321672,S3-11291185,S3-860443364"
+```
+— this `S1` entity has 2 matches in `train_source2` and 3 in `train_source3`.
+
+---
+
 ## Provenance
 
 Full run details (dependency versions, per-file hashes, validation results,
