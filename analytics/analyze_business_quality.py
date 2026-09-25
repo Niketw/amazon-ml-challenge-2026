@@ -464,11 +464,29 @@ def _safe_str(x) -> str:
     truthy in Python), which otherwise reaches re/regex .search() as a raw
     float and crashes with "a bytes-like object is required, not 'float'".
     """
-    if x is None:
+    if isinstance(x, str):
+        return x
+    if _is_missing(x):
         return ""
-    if isinstance(x, float) and math.isnan(x):
-        return ""
-    return x if isinstance(x, str) else str(x)
+    return str(x)
+
+
+def _is_missing(x) -> bool:
+    """Scalar missing check covering None, float NaN, and pandas' pd.NA."""
+    if x is None or x is pd.NA:
+        return True
+    return isinstance(x, float) and math.isnan(x)
+
+
+def _text(series: pd.Series) -> pd.Series:
+    """Plain-Python-str copy of a column, missing values -> "".
+
+    Used instead of Series.astype(str): on pandas >= 3.0 astype(str) returns
+    the new string dtype, which KEEPS NaN as a missing float rather than
+    turning it into "nan" (pandas 2.x behavior), so downstream `c in s` /
+    regex .search(s) calls crash on it. This behaves the same on both.
+    """
+    return pd.Series([_safe_str(x) for x in series], index=series.index, dtype=object)
 
 
 def _replace_special_whitespace(text: str) -> str:
@@ -486,9 +504,9 @@ def safe_norm(text) -> str:
     never transliterates -- this is the "still faithful to the source"
     normalization used for display-safe duplicate detection.
     """
-    if text is None or (isinstance(text, float) and math.isnan(text)):
+    text = _safe_str(text)
+    if not text:
         return ""
-    text = str(text)
     text = unicodedata.normalize("NFKC", text)
     text = _replace_special_whitespace(text)
     text = text.casefold()
@@ -644,9 +662,7 @@ _PLACEHOLDER_REPEATED_CHAR_RE = re.compile(r"^([^\w\s])\1*$|^([a-zA-Z])\2{3,}$")
 
 
 def is_null_placeholder(raw) -> bool:
-    if raw is None:
-        return True
-    if isinstance(raw, float) and math.isnan(raw):
+    if _is_missing(raw):
         return True
     s = str(raw).strip()
     if s == "":
@@ -667,7 +683,7 @@ def is_null_placeholder(raw) -> bool:
 
 
 def is_whitespace_only(raw) -> bool:
-    if raw is None or (isinstance(raw, float) and math.isnan(raw)):
+    if _is_missing(raw):
         return False
     s = str(raw)
     return s != "" and s.strip() == ""
@@ -681,7 +697,7 @@ def vec_search(series: pd.Series, pattern) -> pd.Series:
     groups (it thinks we meant str.extract), even though contains() ignores
     the groups. This keeps behavior identical without the noise.
     """
-    return series.astype(str).map(lambda s: bool(pattern.search(s)))
+    return _text(series).map(lambda s: bool(pattern.search(s)))
 
 
 # ============================================================================
@@ -796,9 +812,9 @@ class IssueRecorder:
         if len(idx) == 0:
             return
         if evidence is None:
-            ev_series = df.loc[idx, field].astype(str).str.slice(0, 140)
+            ev_series = _text(df.loc[idx, field]).str.slice(0, 140)
         else:
-            ev_series = evidence.loc[idx].astype(str).str.slice(0, 140)
+            ev_series = _text(evidence.loc[idx]).str.slice(0, 140)
         for eid, ev in zip(df.loc[idx, "entity_id"], ev_series):
             self.rows.append(
                 {
@@ -863,7 +879,7 @@ def analyze(
     if optional_missing:
         print(f"[note] optional columns not present, related checks skipped: {', '.join(optional_missing)}")
 
-    df["country_iso2"] = df["country"].astype(str).str.strip().str.casefold().map(
+    df["country_iso2"] = _text(df["country"]).str.strip().str.casefold().map(
         lambda c: COUNTRY_NAME_TO_ISO2.get(c, c.upper() if len(c) == 2 else "")
     )
 
@@ -883,9 +899,9 @@ def analyze(
 
     # ---- scripts ------------------------------------------------------------
     def scripts_for(series):
-        uniq = pd.Series(series.astype(str).unique())
+        uniq = pd.Series(_text(series).unique())
         m = {v: detect_scripts(v) for v in uniq}
-        return series.astype(str).map(m)
+        return _text(series).map(m)
 
     name_scripts = scripts_for(df["business_name"])
     addr_scripts = scripts_for(df["business_address"])
@@ -898,32 +914,32 @@ def analyze(
 
     # ---- contact derivation ---------------------------------------------------
     if "website" in df.columns:
-        uniq_w = pd.Series(df["website"].dropna().astype(str).unique())
+        uniq_w = pd.Series(_text(df["website"].dropna()).unique())
         wmap = {v: extract_domain(v) for v in uniq_w}
-        df["website_domain"] = df["website"].astype(str).map(wmap).fillna("")
+        df["website_domain"] = _text(df["website"]).map(wmap).fillna("")
         df.loc[df["website"].isna(), "website_domain"] = ""
     else:
         df["website_domain"] = ""
 
     if "phone" in df.columns:
-        pairs = pd.Series(list(zip(df["phone"].astype(str), df["country_iso2"]))).unique()
+        pairs = pd.Series(list(zip(_text(df["phone"]), df["country_iso2"]))).unique()
         pmap = {p: parse_phone_e164(p[0], p[1]) for p in pairs}
-        df["phone_e164"] = list(zip(df["phone"].astype(str), df["country_iso2"]))
+        df["phone_e164"] = list(zip(_text(df["phone"]), df["country_iso2"]))
         df["phone_e164"] = df["phone_e164"].map(pmap)
         df.loc[df["phone"].isna(), "phone_e164"] = ""
     else:
         df["phone_e164"] = ""
 
     if "email" in df.columns:
-        df["email_normalized"] = df["email"].astype(str).map(normalize_email)
+        df["email_normalized"] = _text(df["email"]).map(normalize_email)
         df.loc[df["email"].isna(), "email_normalized"] = ""
     else:
         df["email_normalized"] = ""
 
     # ---- locality resolution (address only) ------------------------------
-    addr_country_pairs = pd.Series(list(zip(df["business_address"].astype(str), df["country_iso2"]))).unique()
+    addr_country_pairs = pd.Series(list(zip(_text(df["business_address"]), df["country_iso2"]))).unique()
     loc_map = {p: resolve_locality(p[0], p[1]) for p in addr_country_pairs}
-    loc_results = pd.Series(list(zip(df["business_address"].astype(str), df["country_iso2"]))).map(loc_map)
+    loc_results = pd.Series(list(zip(_text(df["business_address"]), df["country_iso2"]))).map(loc_map)
     loc_df = pd.DataFrame(list(loc_results))
     for col in loc_df.columns:
         df[col] = loc_df[col].values
@@ -941,15 +957,15 @@ def analyze(
         ws_mask = raw.map(is_whitespace_only)
         rec.add(df, ws_mask, field, "whitespace_only", "low", "Trim/normalize; treat as missing.")
 
-        hidden_mask = raw.astype(str).map(lambda s: any(c in s for c in ZERO_WIDTH_CHARS + NBSP_CHARS))
+        hidden_mask = _text(raw).map(lambda s: any(c in s for c in ZERO_WIDTH_CHARS + NBSP_CHARS))
         rec.add(df, hidden_mask, field, "zero_width_or_nbsp_chars", "low",
                  "Safe to strip automatically (already handled in *_safe_norm).")
 
-        decomp_mask = raw.astype(str).map(lambda s: bool(s) and unicodedata.normalize("NFC", s) != s)
+        decomp_mask = _text(raw).map(lambda s: bool(s) and unicodedata.normalize("NFC", s) != s)
         rec.add(df, decomp_mask, field, "unicode_decomposition_variant", "info",
                  "Cosmetic only; NFKC normalization already unifies this for matching.")
 
-        moji_mask = raw.astype(str).map(probable_mojibake)
+        moji_mask = _text(raw).map(probable_mojibake)
         rec.add(df, moji_mask, field, "probable_mojibake", "medium",
                  "Likely double-encoded text; needs manual re-encoding, do not guess-fix.")
 
@@ -960,7 +976,7 @@ def analyze(
     # ========================================================================
     # Business-name issues
     # ========================================================================
-    name = df["business_name"].astype(str)
+    name = _text(df["business_name"])
 
     url_in_name = vec_search(name, URL_PATTERN) & ~name.map(is_null_placeholder)
     rec.add(df, url_in_name, "business_name", "url_in_name", "medium", "Move to website field; do not use as display name.")
@@ -1071,7 +1087,7 @@ def analyze(
     # ========================================================================
     # Address issues
     # ========================================================================
-    addr = df["business_address"].astype(str)
+    addr = _text(df["business_address"])
 
     blank_addr = df["business_address"].map(is_null_placeholder)
     rec.add(df, blank_addr, "business_address", "address_blank_or_placeholder", "medium",
@@ -1844,7 +1860,7 @@ def load_input(path: Path, sample: int = None, sep: str = None) -> pd.DataFrame:
         df = pd.read_csv(path, sep=sep or "\t", dtype=str, keep_default_na=False, na_values=[""])
     elif suffix == ".parquet":
         df = pd.read_parquet(path)
-        df = df.astype(str).where(df.notna(), None)
+        df = df.astype(object).where(df.notna(), None)
     elif suffix in (".xlsx", ".xls"):
         df = pd.read_excel(path, dtype=str)
     else:
