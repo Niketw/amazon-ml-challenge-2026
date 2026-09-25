@@ -1,0 +1,16 @@
+# Use a Lightning/PyTorch image whose CUDA build already supports the B200.
+# Qwen3 itself requires transformers >= 4.51.0.
+transformers>=4.51.0
+sentence-transformers>=3.4.0
+peft>=0.15.0
+accelerate>=1.2.0
+bitsandbytes>=0.45.0
+pandas>=2.2.0
+numpy>=1.26.0
+scikit-learn>=1.5.0
+pyarrow>=17.0.0
+huggingface-hub>=0.30.0
+# Current CUDA-12 FAISS wheel. If Lightning already provides GPU FAISS, keep theirs.
+faiss-gpu-cu12>=1.14.0
+# Strongly recommended for reranker speed; code falls back to PyTorch SDPA if absent.
+flash-attn>=2.7.0
