@@ -62,3 +62,11 @@ maildir
 # Dataset
 /data
 *.tsv
+
+# Virtual environments
+.venv/
+venv/
+
+# analyze_business_quality.py output (regenerate via the script, don't commit)
+analytics/results/
+analytics/*_results/
