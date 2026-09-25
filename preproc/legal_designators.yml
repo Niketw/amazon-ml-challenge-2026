@@ -1,0 +1,185 @@
+# Static, versioned corporate legal-designator mapping.
+#
+# This file is vendored locally (no runtime network fetch). It supplies the
+# CANONICAL long-form expansion for a curated set of unambiguous legal
+# designators, in the spirit of the public "company_designator.yml" corpus
+# used by OpenCorporates-style tooling.
+#
+# Detection/stripping itself is broader than this file: at runtime we union
+# these variants with cleanco's bundled international termdata
+# (cleanco.termdata.get_unique_terms) so we recognize far more designators
+# than we can confidently expand. Any designator that cleanco detects but
+# that has no entry below is still stripped from name_core, but
+# legal_designator_canonical is left null and legal_designator_status is set
+# to "detected_no_canonical_mapping" rather than inventing an expansion.
+#
+# Matching is punctuation-insensitive only within the terminal suffix: each
+# "variants" entry is a whitespace-separated token sequence where every
+# token has already had non-alphanumeric characters stripped (so "l.t.d.",
+# "L T D", and "ltd." all normalize to the single token "ltd"). Longer
+# (more-tokens) variants are checked before shorter ones so "pvt ltd" wins
+# over a bare trailing "ltd".
+
+version: "1.0.0"
+
+canonical_designators:
+  limited:
+    canonical: "limited"
+    variants:
+      - "ltd"
+      - "limited"
+
+  private_limited:
+    canonical: "private limited"
+    variants:
+      - "pvt ltd"
+      - "private ltd"
+      - "pvt limited"
+      - "private limited"
+
+  incorporated:
+    canonical: "incorporated"
+    variants:
+      - "inc"
+      - "incorporated"
+
+  limited_liability_company:
+    canonical: "limited liability company"
+    variants:
+      - "llc"
+
+  limited_liability_partnership:
+    canonical: "limited liability partnership"
+    variants:
+      - "llp"
+
+  public_limited_company:
+    canonical: "public limited company"
+    variants:
+      - "plc"
+
+  corporation:
+    canonical: "corporation"
+    variants:
+      - "corp"
+      - "corporation"
+
+  company:
+    canonical: "company"
+    variants:
+      - "co"
+      - "company"
+
+  professional_corporation:
+    canonical: "professional corporation"
+    variants:
+      - "pc"
+
+  professional_association:
+    canonical: "professional association"
+    variants:
+      - "pa"
+    ambiguous: true   # "PA" also collides with the US state abbreviation
+
+  limited_partnership:
+    canonical: "limited partnership"
+    variants:
+      - "lp"
+
+  general_partnership:
+    canonical: "general partnership"
+    variants:
+      - "gp"
+    ambiguous: true
+
+  sole_proprietorship:
+    canonical: "sole proprietorship"
+    variants:
+      - "sole prop"
+
+  cooperative:
+    canonical: "cooperative"
+    variants:
+      - "coop"
+      - "co op"
+      - "cooperative"
+
+  # -- India-common forms (script is Latin here; these are ordinary English
+  #    words as used on Indian company registers, not a country special-case) --
+  private_limited_company_india:
+    canonical: "private limited"
+    variants:
+      - "p v t ltd"
+      - "pvt pvt ltd"
+
+  # -- French forms (appear in the France rows of this dataset; kept generic,
+  #    not gated on the country column) --
+  societe_a_responsabilite_limitee:
+    canonical: "societe a responsabilite limitee"
+    variants:
+      - "sarl"
+
+  societe_par_actions_simplifiee:
+    canonical: "societe par actions simplifiee"
+    variants:
+      - "sas"
+    ambiguous: true   # "SAS" also collides with the analytics software brand
+
+  societe_par_actions_simplifiee_unipersonnelle:
+    canonical: "societe par actions simplifiee unipersonnelle"
+    variants:
+      - "sasu"
+
+  entreprise_individuelle:
+    canonical: "entreprise individuelle"
+    variants:
+      - "ei"
+    ambiguous: true
+
+  # -- Common European/international forms that show up in cleanco's corpus
+  #    and are unambiguous enough to expand safely --
+  gesellschaft_mit_beschrankter_haftung:
+    canonical: "gesellschaft mit beschrankter haftung"
+    variants:
+      - "gmbh"
+
+  aktiengesellschaft:
+    canonical: "aktiengesellschaft"
+    variants:
+      - "ag"
+    ambiguous: true
+
+  naamloze_vennootschap:
+    canonical: "naamloze vennootschap"
+    variants:
+      - "nv"
+    ambiguous: true
+
+  besloten_vennootschap:
+    canonical: "besloten vennootschap"
+    variants:
+      - "bv"
+    ambiguous: true
+
+  societa_a_responsabilita_limitata:
+    canonical: "societa a responsabilita limitata"
+    variants:
+      - "srl"
+
+  societa_per_azioni:
+    canonical: "societa per azioni"
+    variants:
+      - "spa"
+    ambiguous: true
+
+  sociedad_anonima:
+    canonical: "sociedad anonima"
+    variants:
+      - "sa"
+    ambiguous: true
+
+  sociedad_de_responsabilidad_limitada:
+    canonical: "sociedad de responsabilidad limitada"
+    variants:
+      - "s de rl"
+      - "srl de cv"
